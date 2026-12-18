@@ -1,8 +1,15 @@
+"""Validation rules for student registration."""
 import re
 from exceptions import InvalidInputError
 
 
 def validate_student(student_id, name, email, program):
+    """Validate and normalize student fields; return a tuple of strings."""
+    values = (student_id, name, email, program)
+
+    if not all(isinstance(value, str) for value in values):
+        raise InvalidInputError("All student fields must be text.")
+
     student_id = student_id.strip()
     name = name.strip()
     email = email.strip()

@@ -1,8 +1,7 @@
-
 import queue
 import threading
 import customtkinter as ctk
-from tkinter import messagebox
+from tkinter import messagebox, filedialog
 
 from services import StudentRegistry
 
@@ -12,6 +11,7 @@ ctk.set_default_color_theme("blue")
 
 
 class StudentRegistrationApp(ctk.CTk):
+
     def __init__(self):
         super().__init__()
 
@@ -78,14 +78,12 @@ class StudentRegistrationApp(ctk.CTk):
         self.email = self._entry(form, "Email address")
         self.program = self._entry(form, "Program / Department")
 
-        # Register button
         ctk.CTkButton(
             form,
             text="Register Student",
             command=self.register
         ).pack(fill="x", padx=18, pady=(15, 8))
 
-        # Find button
         ctk.CTkButton(
             form,
             text="Find by ID",
@@ -94,7 +92,6 @@ class StudentRegistrationApp(ctk.CTk):
             border_width=1
         ).pack(fill="x", padx=18, pady=8)
 
-        # Remove button
         ctk.CTkButton(
             form,
             text="Remove by ID",
@@ -103,13 +100,30 @@ class StudentRegistrationApp(ctk.CTk):
             hover_color="#842626"
         ).pack(fill="x", padx=18, pady=8)
 
-        # NEW: List Students button
         ctk.CTkButton(
             form,
             text="List Students",
             command=self.list_students,
             fg_color="#16804A",
             hover_color="#106339"
+        ).pack(fill="x", padx=18, pady=8)
+
+        # File import/export controls. File operations are implemented
+        # in file_handler.py and called through StudentRegistry.
+        ctk.CTkButton(
+            form,
+            text="Export Students to CSV",
+            command=self.export_students,
+            fg_color="#245B9E",
+            hover_color="#1B477C"
+        ).pack(fill="x", padx=18, pady=(18, 8))
+
+        ctk.CTkButton(
+            form,
+            text="Import Students from CSV",
+            command=self.import_students,
+            fg_color="#7A4DA0",
+            hover_color="#603B7F"
         ).pack(fill="x", padx=18, pady=8)
 
         # Student records area
@@ -124,10 +138,7 @@ class StudentRegistrationApp(ctk.CTk):
         records.grid_columnconfigure(0, weight=1)
         records.grid_rowconfigure(1, weight=1)
 
-        top = ctk.CTkFrame(
-            records,
-            fg_color="transparent"
-        )
+        top = ctk.CTkFrame(records, fg_color="transparent")
         top.grid(
             row=0, column=0,
             padx=12, pady=12,
@@ -147,11 +158,7 @@ class StudentRegistrationApp(ctk.CTk):
             command=self.refresh
         ).pack(side="right")
 
-        self.records_box = ctk.CTkTextbox(
-            records,
-            wrap="word"
-        )
-
+        self.records_box = ctk.CTkTextbox(records, wrap="word")
         self.records_box.grid(
             row=1, column=0,
             padx=12, pady=(0, 12),
@@ -164,7 +171,6 @@ class StudentRegistrationApp(ctk.CTk):
             text="Ready",
             anchor="w"
         )
-
         self.status.grid(
             row=2, column=0,
             columnspan=2,
@@ -178,16 +184,10 @@ class StudentRegistrationApp(ctk.CTk):
             placeholder_text=placeholder,
             width=250
         )
-
-        entry.pack(
-            fill="x",
-            padx=18,
-            pady=7
-        )
-
+        entry.pack(fill="x", padx=18, pady=7)
         return entry
 
-    # Background threading
+    # Background task runner
     def _run_background(self, operation, *args):
         self.status.configure(text="Working...")
 
@@ -195,45 +195,50 @@ class StudentRegistrationApp(ctk.CTk):
             try:
                 result = operation(*args)
                 self.results.put(("success", result))
-
             except Exception as error:
                 self.results.put(("error", error))
 
-        threading.Thread(
-            target=worker,
-            daemon=True
-        ).start()
+        threading.Thread(target=worker, daemon=True).start()
 
-    # Receive results safely on the GUI thread
+    # Process background results on the GUI thread
     def _check_results(self):
         try:
             while True:
                 kind, result = self.results.get_nowait()
 
                 if kind == "error":
-                    messagebox.showerror(
-                        "Operation failed",
-                        str(result)
+                    messagebox.showerror("Operation failed", str(result))
+                    self.status.configure(text="Operation failed")
+                    continue
+
+                self.status.configure(text="Operation completed")
+
+                if isinstance(result, list):
+                    self._show_students(result)
+
+                elif isinstance(result, dict) and {
+                    "imported", "skipped", "errors"
+                }.issubset(result):
+                    summary = (
+                        "Import completed.\n\n"
+                        f"Successfully imported: {result['imported']}\n"
+                        f"Skipped: {result['skipped']}"
                     )
-
-                    self.status.configure(
-                        text="Operation failed"
-                    )
-
-                else:
-                    self.status.configure(
-                        text="Operation completed"
-                    )
-
-                    if isinstance(result, list):
-                        self._show_students(result)
-
-                    elif result is not None:
-                        messagebox.showinfo(
-                            "Success",
-                            str(result)
+                    if result["errors"]:
+                        summary += "\n\nIssues:\n" + "\n".join(
+                            result["errors"][:10]
                         )
-                        self.refresh()
+                        if len(result["errors"]) > 10:
+                            summary += (
+                                f"\n...and {len(result['errors']) - 10} "
+                                "more issue(s)."
+                            )
+                    messagebox.showinfo("Import results", summary)
+                    self.refresh()
+
+                elif result is not None:
+                    messagebox.showinfo("Success", str(result))
+                    self.refresh()
 
         except queue.Empty:
             pass
@@ -248,16 +253,11 @@ class StudentRegistrationApp(ctk.CTk):
             self.email.get(),
             self.program.get()
         )
-
-        self._run_background(
-            self.registry.register_student,
-            *values
-        )
+        self._run_background(self.registry.register_student, *values)
 
     # Find student
     def find(self):
         sid = self.student_id.get().strip()
-
         if not sid:
             messagebox.showwarning(
                 "Missing ID",
@@ -265,15 +265,11 @@ class StudentRegistrationApp(ctk.CTk):
             )
             return
 
-        self._run_background(
-            self.registry.find_student,
-            sid
-        )
+        self._run_background(self.registry.find_student, sid)
 
     # Remove student
     def remove(self):
         sid = self.student_id.get().strip()
-
         if not sid:
             messagebox.showwarning(
                 "Missing ID",
@@ -285,36 +281,56 @@ class StudentRegistrationApp(ctk.CTk):
             "Confirm removal",
             f"Remove student '{sid}'?"
         ):
-            self._run_background(
-                self.registry.remove_student,
-                sid
-            )
+            self._run_background(self.registry.remove_student, sid)
 
-    # NEW: List all students
+    # List all students
     def list_students(self):
-        self.status.configure(
-            text="Loading student records..."
-        )
-
-        self._run_background(
-            self.registry.list_students
-        )
+        self.status.configure(text="Loading student records...")
+        self._run_background(self.registry.list_students)
 
     # Refresh records
     def refresh(self):
-        self._run_background(
-            self.registry.list_students
+        self._run_background(self.registry.list_students)
+
+    # Ask the user where to save the CSV; actual export is in services/file_handler.
+    def export_students(self):
+        file_path = filedialog.asksaveasfilename(
+            title="Export student records",
+            defaultextension=".csv",
+            filetypes=[("CSV files", "*.csv")],
+            initialfile="students_export.csv"
         )
+        if file_path:
+            self._run_background(
+                self.registry.export_students,
+                file_path
+            )
+
+    # Ask the user which CSV to import; actual import is in services/file_handler.
+    def import_students(self):
+        file_path = filedialog.askopenfilename(
+            title="Import student records",
+            filetypes=[("CSV files", "*.csv")]
+        )
+        if not file_path:
+            return
+
+        if messagebox.askyesno(
+            "Confirm import",
+            "Import student records from this CSV file?\n\n"
+            "Existing student IDs will not be overwritten."
+        ):
+            self._run_background(
+                self.registry.import_students,
+                file_path
+            )
 
     # Display student records
     def _show_students(self, students):
         self.records_box.delete("1.0", "end")
 
         if not students:
-            self.records_box.insert(
-                "end",
-                "No students registered yet."
-            )
+            self.records_box.insert("end", "No students registered yet.")
             return
 
         self.records_box.insert(
@@ -323,10 +339,7 @@ class StudentRegistrationApp(ctk.CTk):
             + "=" * 35 + "\n\n"
         )
 
-        for number, student in enumerate(
-            students,
-            start=1
-        ):
+        for number, student in enumerate(students, start=1):
             self.records_box.insert(
                 "end",
                 f"STUDENT #{number}\n"

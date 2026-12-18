@@ -1,3 +1,6 @@
+"""Application-specific exceptions."""
+
+
 class RegistrationError(Exception):
     """Base exception for student registration errors."""
 
@@ -12,3 +15,7 @@ class StudentNotFoundError(RegistrationError):
 
 class InvalidInputError(RegistrationError):
     """Raised when student information is invalid."""
+
+
+class FileStorageError(RegistrationError):
+    """Raised when student data cannot be read or written."""
