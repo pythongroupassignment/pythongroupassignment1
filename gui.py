@@ -1,353 +1,130 @@
-import queue
-import threading
-import customtkinter as ctk
-from tkinter import messagebox, filedialog
+"""Desktop interface using standard tkinter. Run python gui.py."""
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
+from threading import Thread
+from queue import Queue, Empty
+from services import (register_student, find_student, list_students,
+                      remove_student, export_students, import_students)
+from models import student_to_string
+from exceptions import error_message
 
-from services import StudentRegistry
+root = tk.Tk()
+root.title("Student Registration System")
+root.geometry("850x600")
+results = Queue()
+entries = {}
+
+form = ttk.Frame(root, padding=15)
+form.pack(side="left", fill="y")
+records = ttk.Frame(root, padding=15)
+records.pack(side="right", fill="both", expand=True)
+
+ttk.Label(form, text="Register a Student", font=("Arial", 16)).pack(pady=10)
+for field, label in (("student_id", "Student ID"), ("name", "Full name"),
+                     ("email", "Email"), ("program", "Program")):
+    ttk.Label(form, text=label).pack(anchor="w")
+    entry = ttk.Entry(form, width=28)
+    entry.pack(pady=4)
+    entries[field] = entry
+
+ttk.Label(records, text="Student Records", font=("Arial", 16)).pack()
+box = tk.Text(records, wrap="word")
+box.pack(fill="both", expand=True, pady=10)
+status = ttk.Label(records, text="Ready")
+status.pack(anchor="w")
 
 
-ctk.set_appearance_mode("System")
-ctk.set_default_color_theme("blue")
+def show_students(students):
+    box.delete("1.0", "end")
+    if not students:
+        box.insert("end", "No students found.")
+    for student in students:
+        box.insert("end", student_to_string(student) + "\\n\\n")
 
 
-class StudentRegistrationApp(ctk.CTk):
+def run_background(action, operation, *args):
+    status.configure(text="Working...")
 
-    def __init__(self):
-        super().__init__()
-
-        self.title("Student Registration System")
-        self.geometry("900x650")
-        self.minsize(760, 560)
-
-        self.registry = StudentRegistry()
-        self.results = queue.Queue()
-
-        self._build_ui()
-        self.after(100, self._check_results)
-
-    def _build_ui(self):
-        self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
-
-        # Header
-        header = ctk.CTkFrame(self, corner_radius=0)
-        header.grid(row=0, column=0, sticky="ew")
-
-        ctk.CTkLabel(
-            header,
-            text="Student Registration System",
-            font=ctk.CTkFont(size=26, weight="bold")
-        ).pack(pady=(20, 5))
-
-        ctk.CTkLabel(
-            header,
-            text="Manage student records",
-            font=ctk.CTkFont(size=14)
-        ).pack(pady=(0, 18))
-
-        # Main content
-        content = ctk.CTkFrame(self)
-        content.grid(
-            row=1, column=0,
-            padx=20, pady=20,
-            sticky="nsew"
-        )
-
-        content.grid_columnconfigure(0, weight=1)
-        content.grid_columnconfigure(1, weight=2)
-        content.grid_rowconfigure(1, weight=1)
-
-        # Registration form
-        form = ctk.CTkFrame(content)
-        form.grid(
-            row=0, column=0,
-            rowspan=2,
-            padx=(15, 10),
-            pady=15,
-            sticky="nsew"
-        )
-
-        ctk.CTkLabel(
-            form,
-            text="Register a Student",
-            font=ctk.CTkFont(size=19, weight="bold")
-        ).pack(padx=18, pady=(20, 15))
-
-        self.student_id = self._entry(form, "Student ID")
-        self.name = self._entry(form, "Full name")
-        self.email = self._entry(form, "Email address")
-        self.program = self._entry(form, "Program / Department")
-
-        ctk.CTkButton(
-            form,
-            text="Register Student",
-            command=self.register
-        ).pack(fill="x", padx=18, pady=(15, 8))
-
-        ctk.CTkButton(
-            form,
-            text="Find by ID",
-            command=self.find,
-            fg_color="transparent",
-            border_width=1
-        ).pack(fill="x", padx=18, pady=8)
-
-        ctk.CTkButton(
-            form,
-            text="Remove by ID",
-            command=self.remove,
-            fg_color="#A83232",
-            hover_color="#842626"
-        ).pack(fill="x", padx=18, pady=8)
-
-        ctk.CTkButton(
-            form,
-            text="List Students",
-            command=self.list_students,
-            fg_color="#16804A",
-            hover_color="#106339"
-        ).pack(fill="x", padx=18, pady=8)
-
-        # File import/export controls. File operations are implemented
-        # in file_handler.py and called through StudentRegistry.
-        ctk.CTkButton(
-            form,
-            text="Export Students to CSV",
-            command=self.export_students,
-            fg_color="#245B9E",
-            hover_color="#1B477C"
-        ).pack(fill="x", padx=18, pady=(18, 8))
-
-        ctk.CTkButton(
-            form,
-            text="Import Students from CSV",
-            command=self.import_students,
-            fg_color="#7A4DA0",
-            hover_color="#603B7F"
-        ).pack(fill="x", padx=18, pady=8)
-
-        # Student records area
-        records = ctk.CTkFrame(content)
-        records.grid(
-            row=0, column=1,
-            padx=(10, 15),
-            pady=15,
-            sticky="nsew"
-        )
-
-        records.grid_columnconfigure(0, weight=1)
-        records.grid_rowconfigure(1, weight=1)
-
-        top = ctk.CTkFrame(records, fg_color="transparent")
-        top.grid(
-            row=0, column=0,
-            padx=12, pady=12,
-            sticky="ew"
-        )
-
-        ctk.CTkLabel(
-            top,
-            text="Student Records",
-            font=ctk.CTkFont(size=19, weight="bold")
-        ).pack(side="left")
-
-        ctk.CTkButton(
-            top,
-            text="Refresh",
-            width=90,
-            command=self.refresh
-        ).pack(side="right")
-
-        self.records_box = ctk.CTkTextbox(records, wrap="word")
-        self.records_box.grid(
-            row=1, column=0,
-            padx=12, pady=(0, 12),
-            sticky="nsew"
-        )
-
-        # Status bar
-        self.status = ctk.CTkLabel(
-            content,
-            text="Ready",
-            anchor="w"
-        )
-        self.status.grid(
-            row=2, column=0,
-            columnspan=2,
-            padx=18, pady=(0, 12),
-            sticky="ew"
-        )
-
-    def _entry(self, parent, placeholder):
-        entry = ctk.CTkEntry(
-            parent,
-            placeholder_text=placeholder,
-            width=250
-        )
-        entry.pack(fill="x", padx=18, pady=7)
-        return entry
-
-    # Background task runner
-    def _run_background(self, operation, *args):
-        self.status.configure(text="Working...")
-
-        def worker():
-            try:
-                result = operation(*args)
-                self.results.put(("success", result))
-            except Exception as error:
-                self.results.put(("error", error))
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    # Process background results on the GUI thread
-    def _check_results(self):
+    def worker():
         try:
-            while True:
-                kind, result = self.results.get_nowait()
+            results.put((action, operation(*args), None))
+        except Exception as error:
+            results.put((action, None, error))
 
-                if kind == "error":
-                    messagebox.showerror("Operation failed", str(result))
-                    self.status.configure(text="Operation failed")
-                    continue
+    Thread(target=worker, daemon=True).start()
 
-                self.status.configure(text="Operation completed")
 
-                if isinstance(result, list):
-                    self._show_students(result)
+def check_results():
+    try:
+        while True:
+            action, result, error = results.get_nowait()
+            if error is not None:
+                status.configure(text="Operation failed")
+                messagebox.showerror("Error", error_message(error))
+            elif action == "list":
+                show_students(result)
+                status.configure(text="Ready")
+            elif action == "find":
+                show_students([result])
+                status.configure(text="Found")
+            else:
+                status.configure(text="Completed")
+                if action == "import":
+                    messagebox.showinfo("Import", f"Imported: {result['imported']}\\n"
+                                        f"Skipped: {result['skipped']}\\n"
+                                        + "\\n".join(result["errors"][:10]))
+                elif action == "export":
+                    messagebox.showinfo("Export", result)
+                elif action == "register":
+                    messagebox.showinfo("Success", "Student registered.")
+                elif action == "remove":
+                    messagebox.showinfo("Success", "Student removed.")
+                refresh()
+    except Empty:
+        pass
+    root.after(100, check_results)
 
-                elif isinstance(result, dict) and {
-                    "imported", "skipped", "errors"
-                }.issubset(result):
-                    summary = (
-                        "Import completed.\n\n"
-                        f"Successfully imported: {result['imported']}\n"
-                        f"Skipped: {result['skipped']}"
-                    )
-                    if result["errors"]:
-                        summary += "\n\nIssues:\n" + "\n".join(
-                            result["errors"][:10]
-                        )
-                        if len(result["errors"]) > 10:
-                            summary += (
-                                f"\n...and {len(result['errors']) - 10} "
-                                "more issue(s)."
-                            )
-                    messagebox.showinfo("Import results", summary)
-                    self.refresh()
 
-                elif result is not None:
-                    messagebox.showinfo("Success", str(result))
-                    self.refresh()
+def register():
+    run_background("register", register_student,
+                   *(entries[field].get() for field in
+                     ("student_id", "name", "email", "program")))
 
-        except queue.Empty:
-            pass
 
-        self.after(100, self._check_results)
+def find():
+    run_background("find", find_student, entries["student_id"].get())
 
-    # Register student
-    def register(self):
-        values = (
-            self.student_id.get(),
-            self.name.get(),
-            self.email.get(),
-            self.program.get()
-        )
-        self._run_background(self.registry.register_student, *values)
 
-    # Find student
-    def find(self):
-        sid = self.student_id.get().strip()
-        if not sid:
-            messagebox.showwarning(
-                "Missing ID",
-                "Enter a Student ID first."
-            )
-            return
+def remove():
+    student_id = entries["student_id"].get()
+    if messagebox.askyesno("Confirm", f"Remove student {student_id}?"):
+        run_background("remove", remove_student, student_id)
 
-        self._run_background(self.registry.find_student, sid)
 
-    # Remove student
-    def remove(self):
-        sid = self.student_id.get().strip()
-        if not sid:
-            messagebox.showwarning(
-                "Missing ID",
-                "Enter a Student ID first."
-            )
-            return
+def refresh():
+    run_background("list", list_students)
 
-        if messagebox.askyesno(
-            "Confirm removal",
-            f"Remove student '{sid}'?"
-        ):
-            self._run_background(self.registry.remove_student, sid)
 
-    # List all students
-    def list_students(self):
-        self.status.configure(text="Loading student records...")
-        self._run_background(self.registry.list_students)
+def export_csv():
+    path = filedialog.asksaveasfilename(defaultextension=".csv",
+                                       filetypes=[("CSV files", "*.csv")])
+    if path:
+        run_background("export", export_students, path)
 
-    # Refresh records
-    def refresh(self):
-        self._run_background(self.registry.list_students)
 
-    # Ask the user where to save the CSV; actual export is in services/file_handler.
-    def export_students(self):
-        file_path = filedialog.asksaveasfilename(
-            title="Export student records",
-            defaultextension=".csv",
-            filetypes=[("CSV files", "*.csv")],
-            initialfile="students_export.csv"
-        )
-        if file_path:
-            self._run_background(
-                self.registry.export_students,
-                file_path
-            )
+def import_csv():
+    path = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
+    if path:
+        run_background("import", import_students, path)
 
-    # Ask the user which CSV to import; actual import is in services/file_handler.
-    def import_students(self):
-        file_path = filedialog.askopenfilename(
-            title="Import student records",
-            filetypes=[("CSV files", "*.csv")]
-        )
-        if not file_path:
-            return
 
-        if messagebox.askyesno(
-            "Confirm import",
-            "Import student records from this CSV file?\n\n"
-            "Existing student IDs will not be overwritten."
-        ):
-            self._run_background(
-                self.registry.import_students,
-                file_path
-            )
-
-    # Display student records
-    def _show_students(self, students):
-        self.records_box.delete("1.0", "end")
-
-        if not students:
-            self.records_box.insert("end", "No students registered yet.")
-            return
-
-        self.records_box.insert(
-            "end",
-            f"TOTAL STUDENTS: {len(students)}\n"
-            + "=" * 35 + "\n\n"
-        )
-
-        for number, student in enumerate(students, start=1):
-            self.records_box.insert(
-                "end",
-                f"STUDENT #{number}\n"
-                f"{student}\n"
-                + "-" * 35 + "\n\n"
-            )
+for label, command in (("Register", register), ("Find by ID", find),
+                       ("Remove by ID", remove), ("List / Refresh", refresh),
+                       ("Export CSV", export_csv), ("Import CSV", import_csv)):
+    ttk.Button(form, text=label, command=command).pack(fill="x", pady=4)
 
 
 if __name__ == "__main__":
-    app = StudentRegistrationApp()
-    app.mainloop()
+    refresh()
+    check_results()
+    root.mainloop()

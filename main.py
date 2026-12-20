@@ -1,38 +1,35 @@
-"""Command-line entry point; gui.py can be run separately."""
-from services import StudentRegistry
-from exceptions import RegistrationError
+"""Command-line menu. Run python main.py."""
+from services import register_student, find_student, list_students, remove_student
+from models import student_to_string
+from exceptions import error_message
 
 
 def main():
-    registry = StudentRegistry()
-    print("Student Registration System (dictionary file storage)")
     while True:
-        print("\\n1. Register student")
-        print("2. Find student")
-        print("3. List students")
-        print("4. Remove student")
-        print("5. Exit")
+        print("\n1. Register student\n2. Find student\n3. List students")
+        print("4. Remove student\n5. Exit")
         choice = input("Choose an option: ").strip()
         try:
             if choice == "1":
-                student = registry.register_student(
-                    input("Student ID: "), input("Name: "),
-                    input("Email: "), input("Program: ")
-                )
-                print("Registered:", student)
+                student = register_student(input("Student ID: "), input("Name: "),
+                                           input("Email: "), input("Program: "))
+                print("Registered:", student_to_string(student))
             elif choice == "2":
-                print(registry.find_student(input("Student ID: ")))
+                print(student_to_string(find_student(input("Student ID: "))))
             elif choice == "3":
-                students = registry.list_students()
-                print("\\n".join(map(str, students)) if students else "No students found.")
+                students = list_students()
+                if not students:
+                    print("No students found.")
+                for student in students:
+                    print(student_to_string(student))
             elif choice == "4":
-                print("Removed:", registry.remove_student(input("Student ID: ")))
+                print("Removed:", student_to_string(remove_student(input("Student ID: "))))
             elif choice == "5":
                 break
             else:
                 print("Invalid option.")
-        except RegistrationError as error:
-            print("Error:", error)
+        except (ValueError, LookupError, OSError, SyntaxError) as error:
+            print("Error:", error_message(error))
 
 
 if __name__ == "__main__":

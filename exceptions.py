@@ -1,21 +1,9 @@
-"""Application-specific exceptions."""
+"""Error messages without defining custom exception classes."""
 
 
-class RegistrationError(Exception):
-    """Base exception for student registration errors."""
-
-
-class DuplicateStudentError(RegistrationError):
-    """Raised when a student ID is already registered."""
-
-
-class StudentNotFoundError(RegistrationError):
-    """Raised when a requested student does not exist."""
-
-
-class InvalidInputError(RegistrationError):
-    """Raised when student information is invalid."""
-
-
-class FileStorageError(RegistrationError):
-    """Raised when student data cannot be read or written."""
+def error_message(error):
+    if isinstance(error, FileNotFoundError):
+        return "File not found."
+    if isinstance(error, PermissionError):
+        return "Permission denied. Close the file and try again."
+    return str(error)
