@@ -1,9 +1,17 @@
-"""Error messages without defining custom exception classes."""
+class RegistrationError(Exception):
+    pass
 
+class DuplicateStudentError(RegistrationError):
+    pass
+
+class StudentNotFoundError(RegistrationError):
+    pass
+
+class InvalidInputError(RegistrationError):
+    pass
+
+class FileStorageError(RegistrationError):
+    pass
 
 def error_message(error):
-    if isinstance(error, FileNotFoundError):
-        return "File not found."
-    if isinstance(error, PermissionError):
-        return "Permission denied. Close the file and try again."
     return str(error)
