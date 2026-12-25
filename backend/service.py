@@ -1,100 +1,87 @@
-import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
+from exceptions import DuplicateStudentError, StudentNotFoundError
 from models import Student
-from exceptions import (
-    DuplicateStudentError, StudentNotFoundError, InvalidInputError,
-    AuthenticationError
-)
-from validation import validate_student_data, validate_cgpa
+from validation import StudentValidator
 
 
 class StudentService:
     def __init__(self, database):
         self.db = database
 
+    @staticmethod
+    def _row_to_student(row):
+        if row is None:
+            return None
+        return Student.from_row(row)
+
     def create_student(self, data, password):
-        values = validate_student_data(data)
-        if not password or len(str(password)) < 6:
-            raise InvalidInputError("Password must contain at least 6 characters.")
-        password_hash = generate_password_hash(str(password))
+        student_id = StudentValidator.validate_student_id(data.get("student_id"))
+        name = StudentValidator.validate_name(data.get("name", data.get("full_name")))
+        email = StudentValidator.validate_email(data.get("email"))
+        program = StudentValidator.validate_program(data.get("program"))
+        cgpa = StudentValidator.validate_cgpa(data.get("cgpa", 0))
+        password = StudentValidator.validate_password(password)
+        password_hash = generate_password_hash(password)
+
         try:
             self.db.execute(
                 """INSERT INTO students
-                   (student_id, name, email, program, password_hash, cgpa)
-                   VALUES (?, ?, ?, ?, ?, 0.0)""",
-                (*values, password_hash)
+                (student_id, name, email, program, cgpa, password_hash)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                (student_id, name, email, program, cgpa, password_hash),
             )
-        except sqlite3.IntegrityError as error:
-            raise DuplicateStudentError("Student ID already exists.") from error
-        return self.get_student(values[0])
-
-    def register(self, student):
-        # Compatibility helper for the original Student model.
-        return self.create_student({
-            "student_id": student.student_id,
-            "name": student.name,
-            "email": student.email,
-            "program": student.program,
-        }, "ChangeMe123!")
-
-    def authenticate_student(self, student_id, password):
-        if not student_id or not password:
-            return None
-        rows = self.db.execute(
-            "SELECT * FROM students WHERE student_id = ?", (str(student_id).strip(),)
-        )
-        if not rows or not rows[0]["password_hash"]:
-            return None
-        if not check_password_hash(rows[0]["password_hash"], str(password)):
-            return None
-        return Student.from_row(rows[0])
-
-    def list_students(self):
-        rows = self.db.execute(
-            "SELECT * FROM students ORDER BY student_id"
-        )
-        return [Student.from_row(row) for row in rows]
+        except Exception as error:
+            message = str(error).lower()
+            if "unique" in message or "primary key" in message:
+                raise DuplicateStudentError(
+                    "That student ID or email is already registered."
+                ) from error
+            raise
+        return self.get_student(student_id)
 
     def get_student(self, student_id):
-        rows = self.db.execute(
-            "SELECT * FROM students WHERE student_id = ?", (str(student_id).strip(),)
+        student_id = StudentValidator.validate_student_id(student_id)
+        row = self.db.fetch_one(
+            "SELECT * FROM students WHERE student_id = ?", (student_id,)
         )
-        if not rows:
-            raise StudentNotFoundError("Student not found.")
-        return Student.from_row(rows[0])
+        student = self._row_to_student(row)
+        if student is None:
+            raise StudentNotFoundError("Student was not found.")
+        return student
 
-    def search(self, student_id):
-        student = self.get_student(student_id)
-        return [student.to_tuple()]
+    def list_students(self):
+        rows = self.db.fetch_all(
+            "SELECT * FROM students ORDER BY name COLLATE NOCASE"
+        )
+        return [self._row_to_student(row) for row in rows]
 
     def update_student(self, student_id, data):
         current = self.get_student(student_id)
-        name = str(data.get("name", current.name)).strip()
-        email = str(data.get("email", current.email)).strip()
-        program = str(data.get("program", current.program)).strip()
-        validate_student_data({
-            "student_id": student_id, "name": name,
-            "email": email, "program": program
-        })
-        self.db.execute(
-            "UPDATE students SET name=?, email=?, program=? WHERE student_id=?",
-            (name, email, program, student_id)
+        name = StudentValidator.validate_name(
+            data.get("name", data.get("full_name", current.name))
         )
-        if data.get("password"):
-            password = str(data["password"])
-            if len(password) < 6:
-                raise InvalidInputError("Password must contain at least 6 characters.")
+        email = StudentValidator.validate_email(data.get("email", current.email))
+        program = StudentValidator.validate_program(
+            data.get("program", current.program)
+        )
+        try:
             self.db.execute(
-                "UPDATE students SET password_hash=? WHERE student_id=?",
-                (generate_password_hash(password), student_id)
+                """UPDATE students SET name=?, email=?, program=?
+                WHERE student_id=?""",
+                (name, email, program, current.student_id),
             )
+        except Exception as error:
+            if "unique" in str(error).lower():
+                raise DuplicateStudentError("That email is already in use.") from error
+            raise
         return self.get_student(student_id)
 
     def update_cgpa(self, student_id, cgpa):
         self.get_student(student_id)
-        value = validate_cgpa(cgpa)
+        value = StudentValidator.validate_cgpa(cgpa)
         self.db.execute(
-            "UPDATE students SET cgpa=? WHERE student_id=?", (value, student_id)
+            "UPDATE students SET cgpa=? WHERE student_id=?",
+            (value, student_id),
         )
         return self.get_student(student_id)
 
@@ -102,5 +89,10 @@ class StudentService:
         self.get_student(student_id)
         self.db.execute("DELETE FROM students WHERE student_id=?", (student_id,))
 
-    def delete(self, student_id):
-        self.delete_student(student_id)
+    def authenticate_student(self, student_id, password):
+        student = self.get_student(student_id)
+        if not student.password_hash:
+            return None
+        if not check_password_hash(student.password_hash, str(password or "")):
+            return None
+        return student

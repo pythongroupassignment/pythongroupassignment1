@@ -25,7 +25,7 @@ class Database:
                     CREATE TABLE IF NOT EXISTS students (
                         student_id TEXT PRIMARY KEY,
                         name TEXT NOT NULL,
-                        email TEXT NOT NULL,
+                        email TEXT NOT NULL UNIQUE,
                         program TEXT NOT NULL,
                         password_hash TEXT,
                         cgpa REAL NOT NULL DEFAULT 0.0
@@ -49,3 +49,13 @@ class Database:
                 if sql.lstrip().upper().startswith(("SELECT", "PRAGMA")):
                     return cursor.fetchall()
                 return cursor.rowcount
+
+    def fetch_one(self, sql, parameters=()):
+        with closing(self.connect()) as connection:
+            cursor = connection.execute(sql, parameters)
+            return cursor.fetchone()
+
+    def fetch_all(self, sql, parameters=()):
+        with closing(self.connect()) as connection:
+            cursor = connection.execute(sql, parameters)
+            return cursor.fetchall()
