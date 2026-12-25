@@ -1,49 +1,33 @@
-import re
 from exceptions import InvalidInputError
 
 
-class StudentValidator:
-    @staticmethod
-    def validate_student_id(student_id):
-        value = str(student_id or "").strip()
-        if not value or len(value) > 40:
-            raise InvalidInputError("Enter a valid student ID.")
-        return value
+def validate_student_data(data):
+    student_id = str(data.get("student_id", "")).strip()
+    name = str(data.get("name", "")).strip()
+    email = str(data.get("email", "")).strip()
+    program = str(data.get("program", "")).strip()
 
-    @staticmethod
-    def validate_full_name(full_name):
-        value = " ".join(str(full_name or "").split())
-        if len(value) < 2 or len(value) > 100:
-            raise InvalidInputError("Full name must contain 2 to 100 characters.")
-        return value
+    if not all((student_id, name, email, program)):
+        raise InvalidInputError("Student ID, name, email and program are required.")
+    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+        raise InvalidInputError("Enter a valid email address.")
+    return student_id, name, email, program
 
-    @staticmethod
-    def validate_email(email):
-        value = str(email or "").strip().lower()
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
-            raise InvalidInputError("Enter a valid email address.")
-        return value
 
-    @staticmethod
-    def validate_program(program):
-        value = str(program or "").strip()
-        if not value or len(value) > 100:
-            raise InvalidInputError("Enter a valid program.")
-        return value
+def validate_student(student):
+    validate_student_data({
+        "student_id": student.student_id,
+        "name": student.name,
+        "email": student.email,
+        "program": student.program,
+    })
 
-    @staticmethod
-    def validate_cgpa(cgpa):
-        try:
-            value = float(cgpa)
-        except (TypeError, ValueError):
-            raise InvalidInputError("CGPA must be a number from 0.00 to 4.00.")
-        if not 0.0 <= value <= 4.0:
-            raise InvalidInputError("CGPA must be between 0.00 and 4.00.")
-        return round(value, 2)
 
-    @staticmethod
-    def validate_password(password):
-        value = str(password or "")
-        if len(value) < 8:
-            raise InvalidInputError("Password must contain at least 8 characters.")
-        return value
+def validate_cgpa(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise InvalidInputError("CGPA must be a number.")
+    if not 0.0 <= number <= 4.0:
+        raise InvalidInputError("CGPA must be between 0.00 and 4.00.")
+    return round(number, 2)

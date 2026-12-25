@@ -1,29 +1,31 @@
 import secrets
+from functools import wraps
 from flask import Blueprint, jsonify, request, g
 from exceptions import (
-    RegistrationError, AuthenticationError, AuthorizationError
+    RegistrationError, AuthenticationError, AuthorizationError,
+    StudentNotFoundError
 )
 from file_handler import export_students
 
 
 def create_api(service, role_keys):
     api = Blueprint("api", __name__)
-    sessions = {}  # In-memory tokens; users must log in again after server restart.
+    sessions = {}
 
     def response_error(message, status):
-        return jsonify({"success": False, "message": message}), status
+        return jsonify({"success": False, "message": str(message)}), status
 
     def require_role(*allowed_roles):
         def decorator(function):
-            from functools import wraps
-
             @wraps(function)
             def wrapper(*args, **kwargs):
                 header = request.headers.get("Authorization", "")
-                token = header.removeprefix("Bearer ").strip()
+                scheme, _, token = header.partition(" ")
+                if scheme.lower() != "bearer" or not token:
+                    return response_error("Please log in first.", 401)
                 session = sessions.get(token)
                 if not session:
-                    return response_error("Please log in first.", 401)
+                    return response_error("Session expired. Please log in again.", 401)
                 if session["role"] not in allowed_roles:
                     return response_error("You do not have permission.", 403)
                 g.current_user = session
@@ -33,12 +35,24 @@ def create_api(service, role_keys):
 
     @api.errorhandler(RegistrationError)
     def handle_registration_error(error):
-        return response_error(str(error), 400)
+        return response_error(error, 400)
+
+    @api.errorhandler(AuthenticationError)
+    def handle_authentication_error(error):
+        return response_error(error, 401)
+
+    @api.errorhandler(AuthorizationError)
+    def handle_authorization_error(error):
+        return response_error(error, 403)
+
+    @api.errorhandler(StudentNotFoundError)
+    def handle_not_found(error):
+        return response_error(error, 404)
 
     @api.post("/auth/login")
     def login():
         data = request.get_json(silent=True) or {}
-        role = str(data.get("role", "")).lower()
+        role = str(data.get("role", "")).strip().lower()
 
         if role in ("registrar", "teacher"):
             supplied_key = str(data.get("key", ""))
@@ -62,16 +76,18 @@ def create_api(service, role_keys):
 
     @api.post("/auth/logout")
     def logout():
-        token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-        sessions.pop(token, None)
+        header = request.headers.get("Authorization", "")
+        scheme, _, token = header.partition(" ")
+        if scheme.lower() == "bearer":
+            sessions.pop(token, None)
         return jsonify({"success": True, "message": "Logged out."})
 
     @api.post("/students/register")
     def student_self_register():
         data = request.get_json(silent=True) or {}
-        key = str(data.get("registration_key", ""))
+        supplied = str(data.get("registration_key", ""))
         expected = role_keys.get("student", "")
-        if not expected or not secrets.compare_digest(key, expected):
+        if not expected or not secrets.compare_digest(supplied, expected):
             return response_error("Invalid student registration key.", 401)
         student = service.create_student(data, data.get("password"))
         return jsonify({"success": True, "student": student.to_dict()}), 201
@@ -88,7 +104,7 @@ def create_api(service, role_keys):
     def list_students():
         return jsonify({
             "success": True,
-            "students": [s.to_dict() for s in service.list_students()]
+            "students": [student.to_dict() for student in service.list_students()]
         })
 
     @api.put("/registrar/students/<student_id>")
@@ -123,10 +139,11 @@ def create_api(service, role_keys):
         student = service.get_student(student_id)
         return jsonify({"success": True, "student": student.to_dict()})
 
-    @api.post("/teacher/export")
+    @api.get("/teacher/export")
     @require_role("teacher")
     def export():
-        path = export_students(service.list_students())
+        rows = service.list_students()
+        path = export_students(rows)
         return jsonify({"success": True, "message": "Export completed.", "file": path})
 
     return api

@@ -1,23 +1,21 @@
-import csv
+import os
 from pathlib import Path
 from exceptions import FileStorageError
 
 
-def export_students(rows, filename="student_export.txt"):
-    """Export student rows to a readable UTF-8 text file."""
+def export_students(rows, filename=None):
+    """Export all supplied student records as a UTF-8 text file."""
+    filename = filename or os.environ.get("EXPORT_FILE", "exports/students_export.txt")
     path = Path(filename)
     try:
-        with path.open("w", encoding="utf-8", newline="") as file:
-            writer = csv.writer(file, delimiter="|")
-            writer.writerow(["Student ID", "Full name", "Email", "Program", "CGPA"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as file:
+            file.write("Student ID | Name | Email | Program | CGPA\n")
             for student in rows:
-                writer.writerow([
-                    student.student_id,
-                    student.full_name,
-                    student.email,
-                    student.program,
-                    f"{student.cgpa:.2f}",
-                ])
-        return str(path.resolve())
-    except (OSError, csv.Error) as error:
-        raise FileStorageError(f"Could not export student records: {error}") from error
+                file.write(
+                    f"{student.student_id} | {student.name} | "
+                    f"{student.email} | {student.program} | {student.cgpa:.2f}\n"
+                )
+        return str(path)
+    except OSError as error:
+        raise FileStorageError("Could not export student records.") from error
