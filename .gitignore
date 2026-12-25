@@ -1,0 +1,19 @@
+# Python
+.venv/
+
+# React
+node_modules/
+frontend/dist/
+
+# Secrets
+.env
+.env.*
+role_keys.json
+
+# Database files (avoid uploading real student data)
+*.db
+*.sqlite
+*.sqlite3
+
+# Editor
+.vscode/
