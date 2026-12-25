@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import './App.css'
 
@@ -259,9 +258,7 @@ function App() {
     )
 
     if (result) {
-      setMessage(
-        `CGPA updated successfully for ${studentId}.`
-      )
+      setMessage(`CGPA updated successfully for ${studentId}.`)
       setCgpa('')
       await loadStudents()
     }
@@ -283,9 +280,7 @@ function App() {
     const result = await request('/teacher/export', 'POST')
 
     if (result) {
-      setMessage(
-        `Export successful! File saved at: ${result.file}`
-      )
+      setMessage(`Export successful! File saved at: ${result.file}`)
     }
   }
 
@@ -393,92 +388,106 @@ function App() {
   return (
     <main className="app">
 
-      <h1>Student Registration System</h1>
+      {/* Website logo and title */}
+      <h1>
+        <img
+          src="/logo.png"
+          alt="Group logo"
+          style={{
+            width: '50px',
+            height: '50px',
+            objectFit: 'contain',
+            verticalAlign: 'middle',
+            marginRight: '12px',
+          }}
+        />
+        Student Registration System
+      </h1>
 
       {!loggedIn && (
         <div className="auth-layout">
           <section className="auth-main">
-          <h2>Select Your Role</h2>
+            <h2>Select Your Role</h2>
 
-          <div className="role-buttons">
-            <button onClick={() => changeRole('student')}>
-              Student
-            </button>
+            <div className="role-buttons">
+              <button onClick={() => changeRole('student')}>
+                Student
+              </button>
 
-            <button onClick={() => changeRole('registrar')}>
-              Registrar
-            </button>
+              <button onClick={() => changeRole('registrar')}>
+                Registrar
+              </button>
 
-            <button onClick={() => changeRole('teacher')}>
-              Teacher
-            </button>
-          </div>
+              <button onClick={() => changeRole('teacher')}>
+                Teacher
+              </button>
+            </div>
 
-          <h2>{role.charAt(0).toUpperCase() + role.slice(1)} Login</h2>
+            <h2>{role.charAt(0).toUpperCase() + role.slice(1)} Login</h2>
 
-          <form onSubmit={login}>
-            {role === 'student' ? (
+            <form onSubmit={login}>
+              {role === 'student' ? (
+                <>
+                  <label>
+                    Student ID
+                    <input
+                      value={studentId}
+                      onChange={e => setStudentId(e.target.value)}
+                      required
+                    />
+                  </label>
+
+                  <label>
+                    Password
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      required
+                    />
+                  </label>
+                </>
+              ) : (
+                <label>
+                  {role.charAt(0).toUpperCase() + role.slice(1)} Key
+                  <input
+                    type="password"
+                    value={key}
+                    onChange={e => setKey(e.target.value)}
+                    required
+                  />
+                </label>
+              )}
+
+              <button disabled={busy}>
+                {busy ? 'Please wait...' : 'Login'}
+              </button>
+            </form>
+
+            {role === 'student' && (
               <>
-                <label>
-                  Student ID
-                  <input
-                    value={studentId}
-                    onChange={e => setStudentId(e.target.value)}
-                    required
-                  />
-                </label>
+                <hr />
+                <h2>New Student Registration</h2>
 
-                <label>
-                  Password
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    required
-                  />
-                </label>
+                <form onSubmit={registerStudent}>
+                  {studentFields()}
+
+                  <label>
+                    Student Registration Key
+                    <input
+                      type="password"
+                      value={registrationKey}
+                      onChange={e => setRegistrationKey(e.target.value)}
+                      required
+                    />
+                  </label>
+
+                  <button disabled={busy}>
+                    Register as Student
+                  </button>
+                </form>
               </>
-            ) : (
-              <label>
-                {role.charAt(0).toUpperCase() + role.slice(1)} Key
-                <input
-                  type="password"
-                  value={key}
-                  onChange={e => setKey(e.target.value)}
-                  required
-                />
-              </label>
             )}
-
-            <button disabled={busy}>
-              {busy ? 'Please wait...' : 'Login'}
-            </button>
-          </form>
-
-          {role === 'student' && (
-            <>
-              <hr />
-              <h2>New Student Registration</h2>
-
-              <form onSubmit={registerStudent}>
-                {studentFields()}
-
-                <label>
-                  Student Registration Key
-                  <input
-                    type="password"
-                    value={registrationKey}
-                    onChange={e => setRegistrationKey(e.target.value)}
-                    required
-                  />
-                </label>
-
-                <button disabled={busy}>
-                  Register as Student
-                </button>
-              </form>
-            </>
-          )}
           </section>
 
           <aside className="group-members">
