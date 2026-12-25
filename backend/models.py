@@ -1,0 +1,23 @@
+from dataclasses import dataclass
+
+
+@dataclass
+class Student:
+    student_id: str
+    full_name: str
+    email: str
+    program: str
+    cgpa: float
+    password_hash: str = ""
+
+    def to_dict(self, include_password_hash=False):
+        result = {
+            "student_id": self.student_id,
+            "full_name": self.full_name,
+            "email": self.email,
+            "program": self.program,
+            "cgpa": self.cgpa,
+        }
+        if include_password_hash:
+            result["password_hash"] = self.password_hash
+        return result
