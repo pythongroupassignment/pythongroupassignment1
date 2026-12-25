@@ -1,74 +1,91 @@
 
+/* =====================================
+   GLOBAL SETTINGS
+===================================== */
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  background: #f3f5f9;
-  color: #202938;
-  font-family: Arial, sans-serif;
+  padding: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #f3f5fa;
+  color: #1e293b;
 }
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* =====================================
+   MAIN APPLICATION
+===================================== */
 
 .app {
-  max-width: 950px;
+  width: calc(100% - 60px);
+  max-width: 1250px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 35px 25px;
-  background: white;
+  padding: 35px 40px;
+  background: #ffffff;
 }
 
-h1 {
+.app > h1 {
   text-align: center;
-  color: #183153;
-  margin-bottom: 30px;
+  font-size: 38px;
+  color: #1e3556;
+  margin: 10px 0 25px;
 }
 
-h2, h3 {
-  color: #23436a;
-}
+/* =====================================
+   LOGIN AND GROUP MEMBERS LAYOUT
+===================================== */
 
-section {
-  margin-top: 25px;
-}
-
-form {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  max-width: 500px;
-  margin: 20px auto;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  font-weight: 600;
-}
-
-input {
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  gap: 45px;
   width: 100%;
-  padding: 11px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 15px;
+  align-items: start;
+  margin: 25px auto;
 }
 
-input:focus {
-  outline: 2px solid #3b82f6;
-  border-color: #3b82f6;
+.auth-main {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+/* =====================================
+   ROLE SELECTION
+===================================== */
+
+.auth-main h2 {
+  color: #294765;
+  margin: 20px 0;
+  font-size: 21px;
+}
+
+.role-buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 20px 0;
 }
 
 button {
-  padding: 10px 17px;
+  background: #2563eb;
+  color: #ffffff;
   border: none;
   border-radius: 6px;
-  background: #2563eb;
-  color: white;
-  cursor: pointer;
+  padding: 12px 20px;
   font-size: 14px;
-  margin: 4px;
+  cursor: pointer;
+  transition: background 0.2s ease;
 }
 
 button:hover {
@@ -80,54 +97,204 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.role-buttons {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 20px 0;
+/* =====================================
+   FORMS
+===================================== */
+
+form {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: left;
 }
 
-.role-buttons button {
-  min-width: 110px;
-}
-
-.dashboard-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-}
-
-.student-card {
-  padding: 16px;
+form label {
+  display: block;
+  font-weight: 600;
   margin: 15px 0;
-  border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  background: #f8fafc;
+  color: #27364b;
 }
 
-.message {
-  margin-top: 25px;
-  padding: 13px;
-  background: #e8f1ff;
-  color: #17417a;
+input,
+select,
+textarea {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid #cbd5e1;
   border-radius: 6px;
-  overflow-wrap: anywhere;
+  font-size: 14px;
+  outline: none;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+form button {
+  width: 100%;
+  margin-top: 10px;
 }
 
 hr {
-  margin: 30px 0;
   border: none;
   border-top: 1px solid #e2e8f0;
+  margin: 30px 0;
 }
 
-@media (max-width: 600px) {
+/* =====================================
+   GROUP MEMBERS - RIGHT SIDE
+===================================== */
+
+.group-members {
+  width: 100%;
+  min-width: 0;
+  padding: 25px;
+  margin: 0;
+  background: #f4f7fc;
+  border: 1px solid #dce4f0;
+  border-radius: 14px;
+  text-align: left;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.group-members h2 {
+  color: #1d4ed8;
+  font-size: 23px;
+  margin: 0 0 10px;
+  text-align: center;
+}
+
+.group-subtitle {
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+  margin-bottom: 22px;
+}
+
+/* Individual member */
+
+.member-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 5px;
+  border-bottom: 1px solid #dce4f0;
+}
+
+.member-card:last-child {
+  border-bottom: none;
+}
+
+.member-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #2563eb;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.member-card h3 {
+  color: #294765;
+  font-size: 15px;
+  margin: 0 0 7px;
+}
+
+.member-card p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 0;
+}
+
+/* =====================================
+   DASHBOARD
+===================================== */
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin: 25px 0;
+  flex-wrap: wrap;
+}
+
+.dashboard-header h2 {
+  color: #1e3556;
+}
+
+.app section:not(.auth-main) {
+  margin: 25px 0;
+}
+
+.student-card {
+  background: #f4f7fc;
+  border: 1px solid #dce4f0;
+  border-radius: 10px;
+  padding: 20px;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+
+.student-card p {
+  margin: 10px 0;
+}
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 850px) {
   .app {
+    width: calc(100% - 30px);
+    padding: 25px 20px;
+  }
+
+  .auth-layout {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+
+  .group-members {
+    max-width: 550px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 500px) {
+  .app {
+    width: 100%;
     padding: 20px 14px;
   }
 
+  .app > h1 {
+    font-size: 27px;
+  }
+
+  .role-buttons {
+    gap: 8px;
+  }
+
+  .role-buttons button {
+    padding: 10px 13px;
+  }
+
+  .group-members {
+    padding: 18px;
+  }
+
   .dashboard-header {
+    flex-direction: column;
     align-items: flex-start;
   }
 }
