@@ -2,7 +2,14 @@
 import { useState } from 'react'
 import './App.css'
 
-const API = 'http://127.0.0.1:5000/api'
+const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api'
+
+const groupMembers = [
+  { name: 'Samrawit Birhanu', id: 'TTBR/0204/18' },
+  { name: 'Temesgen Asamnew', id: 'TTBR/0236/18' },
+  { name: 'Abdi Abebe', id: 'TTBR/0002/18' },
+  { name: 'Huzeyfa Mifta', id: 'TTBR/0131/18' },
+]
 
 const emptyStudent = {
   student_id: '',
@@ -389,7 +396,8 @@ function App() {
       <h1>Student Registration System</h1>
 
       {!loggedIn && (
-        <>
+        <div className="auth-layout">
+          <section className="auth-main">
           <h2>Select Your Role</h2>
 
           <div className="role-buttons">
@@ -471,7 +479,23 @@ function App() {
               </form>
             </>
           )}
-        </>
+          </section>
+
+          <aside className="group-members">
+            <h2>Our Group Members</h2>
+            <p className="group-subtitle">Student Registration System Project</p>
+
+            {groupMembers.map((member, index) => (
+              <div className="member-card" key={member.id}>
+                <div className="member-number">{index + 1}</div>
+                <div>
+                  <h3>{member.name}</h3>
+                  <p>{member.id}</p>
+                </div>
+              </div>
+            ))}
+          </aside>
+        </div>
       )}
 
       {loggedIn && (
