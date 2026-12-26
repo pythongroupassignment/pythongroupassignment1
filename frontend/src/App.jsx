@@ -26,12 +26,13 @@ function App() {
 
   const [key, setKey] = useState('')
   const [registrationKey, setRegistrationKey] = useState('')
-
   const [studentId, setStudentId] = useState('')
   const [password, setPassword] = useState('')
 
   const [form, setForm] = useState(emptyStudent)
   const [editingId, setEditingId] = useState(null)
+  const [searchId, setSearchId] = useState('')
+  const [foundStudent, setFoundStudent] = useState(null)
   const [cgpa, setCgpa] = useState('')
 
   const [students, setStudents] = useState([])
@@ -82,6 +83,8 @@ function App() {
     setStudents([])
     setMyStudent(null)
     setEditingId(null)
+    setSearchId('')
+    setFoundStudent(null)
     setCgpa('')
     setMessage('')
   }
@@ -103,12 +106,7 @@ function App() {
           key,
         }
 
-    const result = await request(
-      '/auth/login',
-      'POST',
-      data,
-      false
-    )
+    const result = await request('/auth/login', 'POST', data, false)
 
     if (result) {
       setToken(result.token)
@@ -127,16 +125,11 @@ function App() {
 
     const data = {
       ...form,
-      registration_key: registrationKey,
       cgpa: Number(form.cgpa),
+      registration_key: registrationKey,
     }
 
-    const result = await request(
-      '/students/register',
-      'POST',
-      data,
-      false
-    )
+    const result = await request('/students/register', 'POST', data, false)
 
     if (result) {
       setForm(emptyStudent)
@@ -147,21 +140,18 @@ function App() {
     setBusy(false)
   }
 
-  // Registrar creates a student
+  // Registrar: create a student
   async function createStudent(event) {
     event.preventDefault()
     setBusy(true)
+    setMessage('')
 
     const data = {
       ...form,
       cgpa: Number(form.cgpa),
     }
 
-    const result = await request(
-      '/registrar/students',
-      'POST',
-      data
-    )
+    const result = await request('/registrar/students', 'POST', data)
 
     if (result) {
       setForm(emptyStudent)
@@ -172,32 +162,90 @@ function App() {
     setBusy(false)
   }
 
-  // Load all students
+  // Registrar: load all students
   async function loadStudents() {
     const result = await request('/registrar/students')
 
     if (result) {
-      setStudents(result.students)
+      setStudents(result.students || [])
     }
   }
 
-  // Edit student information
+  // Find a student by ID
+  async function findStudent(event) {
+    event.preventDefault()
+
+    const id = searchId.trim()
+
+    if (!id) {
+      setMessage('Enter a student ID.')
+      return
+    }
+
+    setBusy(true)
+    setMessage('')
+    setStudents([])
+    setFoundStudent(null)
+    setEditingId(null)
+    setForm(emptyStudent)
+    setCgpa('')
+
+    if (role === 'registrar') {
+      const result = await request('/registrar/students')
+
+      if (result) {
+        const student = (result.students || []).find(
+          item =>
+            String(item.student_id).trim().toLowerCase() ===
+            id.toLowerCase()
+        )
+
+        if (student) {
+          setFoundStudent(student)
+          setMessage('Student found.')
+        } else {
+          setMessage('Student not found.')
+        }
+      }
+    } else if (role === 'teacher') {
+      const result = await request(
+        `/teacher/students/${encodeURIComponent(id)}`
+      )
+
+      if (result) {
+        if (result.student) {
+          setFoundStudent(result.student)
+          setMessage('Student found.')
+        } else {
+          setMessage('Student not found.')
+        }
+      }
+    }
+
+    setBusy(false)
+  }
+
+  // Registrar: start editing a student
   function startEdit(student) {
     setEditingId(student.student_id)
 
     setForm({
       student_id: student.student_id,
-      full_name: student.full_name,
-      email: student.email,
-      program: student.program,
+      full_name: student.full_name || student.name || '',
+      email: student.email || '',
+      program: student.program || '',
       password: '',
-      cgpa: String(student.cgpa),
+      cgpa: String(student.cgpa ?? 0),
     })
+
+    setMessage('Edit the student details, then save changes.')
   }
 
+  // Registrar: save edited student details
   async function updateStudent(event) {
     event.preventDefault()
     setBusy(true)
+    setMessage('')
 
     const data = {
       full_name: form.full_name,
@@ -214,6 +262,8 @@ function App() {
     if (result) {
       setEditingId(null)
       setForm(emptyStudent)
+      setFoundStudent(null)
+      setSearchId('')
       setMessage('Student information updated.')
       await loadStudents()
     }
@@ -221,52 +271,81 @@ function App() {
     setBusy(false)
   }
 
-  // Delete student
-  async function deleteStudent(studentId) {
+  // Registrar: delete a student
+  async function deleteStudent(id) {
     if (!window.confirm('Are you sure you want to delete this student?')) {
       return
     }
 
+    setBusy(true)
+    setMessage('')
+
     const result = await request(
-      `/registrar/students/${encodeURIComponent(studentId)}`,
+      `/registrar/students/${encodeURIComponent(id)}`,
       'DELETE'
     )
 
     if (result) {
+      if (editingId === id) {
+        setEditingId(null)
+        setForm(emptyStudent)
+      }
+
+      setFoundStudent(null)
+      setSearchId('')
       setMessage('Student deleted successfully.')
-      await loadStudents()
-    }
-  }
-
-  // Teacher changes CGPA
-  async function updateCgpa(event) {
-    event.preventDefault()
-
-    const value = Number(cgpa)
-
-    if (cgpa === '' || !Number.isFinite(value) || value < 0 || value > 4) {
-      setMessage('CGPA must be between 0.00 and 4.00.')
-      return
-    }
-
-    setBusy(true)
-
-    const result = await request(
-      `/teacher/students/${encodeURIComponent(studentId)}/cgpa`,
-      'PATCH',
-      { cgpa: value }
-    )
-
-    if (result) {
-      setMessage(`CGPA updated successfully for ${studentId}.`)
-      setCgpa('')
       await loadStudents()
     }
 
     setBusy(false)
   }
 
-  // Student views personal information
+  // Teacher: update only the found student's CGPA
+  async function updateCgpa(event) {
+    event.preventDefault()
+
+    if (!foundStudent) {
+      setMessage('Find a student first.')
+      return
+    }
+
+    const value = Number(cgpa)
+
+    if (
+      cgpa.trim() === '' ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 4
+    ) {
+      setMessage('CGPA must be between 0.00 and 4.00.')
+      return
+    }
+
+    setBusy(true)
+    setMessage('')
+
+    const id = foundStudent.student_id
+
+    const result = await request(
+      `/teacher/students/${encodeURIComponent(id)}/cgpa`,
+      'PATCH',
+      { cgpa: value }
+    )
+
+    if (result) {
+      setFoundStudent(current => ({
+        ...current,
+        cgpa: value,
+      }))
+
+      setCgpa('')
+      setMessage(`CGPA updated successfully for ${id}.`)
+    }
+
+    setBusy(false)
+  }
+
+  // Student: view personal information
   async function loadMyInformation() {
     const result = await request('/student/me')
 
@@ -275,7 +354,7 @@ function App() {
     }
   }
 
-  // Teacher exports student records
+  // Teacher: export student records
   async function exportStudents() {
     const result = await request('/teacher/export', 'POST')
 
@@ -292,12 +371,16 @@ function App() {
     setLoggedIn(false)
     setStudents([])
     setMyStudent(null)
-    setMessage('You have logged out.')
     setKey('')
+    setRegistrationKey('')
     setPassword('')
     setStudentId('')
     setForm(emptyStudent)
     setEditingId(null)
+    setSearchId('')
+    setFoundStudent(null)
+    setCgpa('')
+    setMessage('You have logged out.')
   }
 
   // Student form fields
@@ -385,10 +468,37 @@ function App() {
     )
   }
 
+  // Search form shared by registrar and teacher
+  function searchForm() {
+    return (
+      <form onSubmit={findStudent}>
+        <label>
+          Student ID
+          <input
+            value={searchId}
+            onChange={e => {
+              setSearchId(e.target.value)
+              setFoundStudent(null)
+              setStudents([])
+              setEditingId(null)
+              setForm(emptyStudent)
+              setCgpa('')
+              setMessage('')
+            }}
+            placeholder="Enter student ID"
+            required
+          />
+        </label>
+
+        <button disabled={busy}>
+          {busy ? 'Please wait...' : 'Find Student'}
+        </button>
+      </form>
+    )
+  }
+
   return (
     <main className="app">
-
-      {/* Website logo and title */}
       <h1>
         <img
           src="/logo.png"
@@ -410,20 +520,22 @@ function App() {
             <h2>Select Your Role</h2>
 
             <div className="role-buttons">
-              <button onClick={() => changeRole('student')}>
+              <button onClick={() => changeRole('student')} disabled={busy}>
                 Student
               </button>
 
-              <button onClick={() => changeRole('registrar')}>
+              <button onClick={() => changeRole('registrar')} disabled={busy}>
                 Registrar
               </button>
 
-              <button onClick={() => changeRole('teacher')}>
+              <button onClick={() => changeRole('teacher')} disabled={busy}>
                 Teacher
               </button>
             </div>
 
-            <h2>{role.charAt(0).toUpperCase() + role.slice(1)} Login</h2>
+            <h2>
+              {role.charAt(0).toUpperCase() + role.slice(1)} Login
+            </h2>
 
             <form onSubmit={login}>
               {role === 'student' ? (
@@ -488,11 +600,17 @@ function App() {
                 </form>
               </>
             )}
+
+            {message && (
+              <p className="message" role="status">{message}</p>
+            )}
           </section>
 
           <aside className="group-members">
             <h2>Our Group Members</h2>
-            <p className="group-subtitle">Student Registration System Project</p>
+            <p className="group-subtitle">
+              Student Registration System Project
+            </p>
 
             {groupMembers.map((member, index) => (
               <div className="member-card" key={member.id}>
@@ -510,8 +628,12 @@ function App() {
       {loggedIn && (
         <>
           <div className="dashboard-header">
-            <h2>{role.charAt(0).toUpperCase() + role.slice(1)} Dashboard</h2>
-            <button onClick={logout}>Logout</button>
+            <h2>
+              {role.charAt(0).toUpperCase() + role.slice(1)} Dashboard
+            </h2>
+            <button onClick={logout} disabled={busy}>
+              Logout
+            </button>
           </div>
 
           {/* STUDENT DASHBOARD */}
@@ -519,18 +641,26 @@ function App() {
             <section>
               <h3>My Academic Information</h3>
 
-              <button onClick={loadMyInformation}>
+              <button onClick={loadMyInformation} disabled={busy}>
                 View My Information
               </button>
+
+              {message && (
+                <p className="message" role="status">{message}</p>
+              )}
 
               {myStudent && (
                 <div className="student-card">
                   <p><strong>Student ID:</strong> {myStudent.student_id}</p>
-                  <p><strong>Name:</strong> {myStudent.full_name}</p>
+                  <p>
+                    <strong>Name:</strong>{' '}
+                    {myStudent.full_name || myStudent.name}
+                  </p>
                   <p><strong>Email:</strong> {myStudent.email}</p>
                   <p><strong>Program:</strong> {myStudent.program}</p>
                   <p>
-                    <strong>CGPA:</strong> {Number(myStudent.cgpa).toFixed(2)}
+                    <strong>CGPA:</strong>{' '}
+                    {Number(myStudent.cgpa).toFixed(2)}
                   </p>
                 </div>
               )}
@@ -540,6 +670,48 @@ function App() {
           {/* REGISTRAR DASHBOARD */}
           {role === 'registrar' && (
             <section>
+              <h3>Find by ID</h3>
+              {searchForm()}
+
+              {message && (
+                <p className="message" role="status">{message}</p>
+              )}
+
+              {/* Search result directly below Find by ID */}
+              {foundStudent && (
+                <div className="student-card">
+                  <p><strong>ID:</strong> {foundStudent.student_id}</p>
+                  <p>
+                    <strong>Name:</strong>{' '}
+                    {foundStudent.full_name || foundStudent.name}
+                  </p>
+                  <p><strong>Email:</strong> {foundStudent.email}</p>
+                  <p><strong>Program:</strong> {foundStudent.program}</p>
+                  <p>
+                    <strong>CGPA:</strong>{' '}
+                    {Number(foundStudent.cgpa).toFixed(2)}
+                  </p>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => startEdit(foundStudent)}
+                  >
+                    Edit Student
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => deleteStudent(foundStudent.student_id)}
+                  >
+                    Delete Student
+                  </button>
+                </div>
+              )}
+
+              <hr />
+
               <h3>{editingId ? 'Edit Student' : 'Register New Student'}</h3>
 
               <form onSubmit={editingId ? updateStudent : createStudent}>
@@ -552,9 +724,11 @@ function App() {
                 {editingId && (
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => {
                       setEditingId(null)
                       setForm(emptyStudent)
+                      setMessage('')
                     }}
                   >
                     Cancel Editing
@@ -566,22 +740,45 @@ function App() {
 
               <h3>Manage Student Records</h3>
 
-              <button onClick={loadStudents}>
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  setSearchId('')
+                  setFoundStudent(null)
+                  setEditingId(null)
+                  setForm(emptyStudent)
+                  setMessage('')
+                  setBusy(true)
+                  await loadStudents()
+                  setBusy(false)
+                }}
+              >
                 Load All Students
               </button>
 
               {students.map(student => (
                 <div className="student-card" key={student.student_id}>
                   <p><strong>ID:</strong> {student.student_id}</p>
-                  <p><strong>Name:</strong> {student.full_name}</p>
+                  <p>
+                    <strong>Name:</strong>{' '}
+                    {student.full_name || student.name}
+                  </p>
                   <p><strong>Email:</strong> {student.email}</p>
                   <p><strong>Program:</strong> {student.program}</p>
+                  <p>
+                    <strong>CGPA:</strong>{' '}
+                    {Number(student.cgpa).toFixed(2)}
+                  </p>
 
-                  <button onClick={() => startEdit(student)}>
+                  <button
+                    disabled={busy}
+                    onClick={() => startEdit(student)}
+                  >
                     Edit
                   </button>
 
                   <button
+                    disabled={busy}
                     onClick={() => deleteStudent(student.student_id)}
                   >
                     Delete
@@ -594,73 +791,68 @@ function App() {
           {/* TEACHER DASHBOARD */}
           {role === 'teacher' && (
             <section>
-              <h3>Student Records</h3>
+              <h3>Find by ID</h3>
+              {searchForm()}
 
-              <button onClick={loadStudents}>
-                Load All Students
-              </button>
+              {message && (
+                <p className="message" role="status">{message}</p>
+              )}
 
-              {students.map(student => (
-                <div className="student-card" key={student.student_id}>
-                  <p><strong>ID:</strong> {student.student_id}</p>
-                  <p><strong>Name:</strong> {student.full_name}</p>
-                  <p><strong>Program:</strong> {student.program}</p>
-                  <p>
-                    <strong>CGPA:</strong> {Number(student.cgpa).toFixed(2)}
-                  </p>
-                </div>
-              ))}
+              {/* Search result directly below Find by ID */}
+              {foundStudent && (
+                <>
+                  <div className="student-card">
+                    <p><strong>ID:</strong> {foundStudent.student_id}</p>
+                    <p>
+                      <strong>Name:</strong>{' '}
+                      {foundStudent.full_name || foundStudent.name}
+                    </p>
+                    <p><strong>Program:</strong> {foundStudent.program}</p>
+                    <p>
+                      <strong>Current CGPA:</strong>{' '}
+                      {Number(foundStudent.cgpa).toFixed(2)}
+                    </p>
+                  </div>
 
-              <hr />
+                  <h3>Update CGPA</h3>
 
-              <h3>Update Student CGPA</h3>
+                  <form onSubmit={updateCgpa}>
+                    <p>
+                      Updating CGPA for:{' '}
+                      {foundStudent.full_name || foundStudent.name}
+                    </p>
 
-              <form onSubmit={updateCgpa}>
-                <label>
-                  Student ID
-                  <input
-                    value={studentId}
-                    onChange={e => setStudentId(e.target.value)}
-                    required
-                  />
-                </label>
+                    <label>
+                      New CGPA (0.00 - 4.00)
+                      <input
+                        type="number"
+                        min="0"
+                        max="4"
+                        step="0.01"
+                        value={cgpa}
+                        onChange={e => setCgpa(e.target.value)}
+                        required
+                      />
+                    </label>
 
-                <label>
-                  New CGPA (0.00 - 4.00)
-                  <input
-                    type="number"
-                    min="0"
-                    max="4"
-                    step="0.01"
-                    value={cgpa}
-                    onChange={e => setCgpa(e.target.value)}
-                    required
-                  />
-                </label>
-
-                <button disabled={busy}>
-                  Update CGPA
-                </button>
-              </form>
+                    <button disabled={busy}>
+                      Update CGPA
+                    </button>
+                  </form>
+                </>
+              )}
 
               <hr />
 
               <h3>Export Student Records</h3>
 
-              <button onClick={exportStudents}>
+              <button onClick={exportStudents} disabled={busy}>
                 Export to TXT File
               </button>
             </section>
           )}
         </>
       )}
-
-      {message && (
-        <p className="message" role="status">
-          {message}
-        </p>
-      )}
-
     </main>
   )
 }
