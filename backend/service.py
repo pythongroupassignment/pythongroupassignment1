@@ -15,6 +15,7 @@ class StudentService:
         return Student.from_row(row)
 
     def create_student(self, data, password):
+<<<<<<< HEAD
         student_id = StudentValidator.validate_student_id(
             data.get("student_id")
         )
@@ -23,6 +24,10 @@ class StudentService:
             data.get("full_name") or data.get("name")
         )
 
+=======
+        student_id = StudentValidator.validate_student_id(data.get("student_id"))
+        name = StudentValidator.validate_name(data.get("name", data.get("full_name")))
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
         email = StudentValidator.validate_email(data.get("email"))
         program = StudentValidator.validate_program(data.get("program"))
         cgpa = StudentValidator.validate_cgpa(data.get("cgpa", 0))
@@ -43,11 +48,15 @@ class StudentService:
                     "That student ID or email is already registered."
                 ) from error
             raise
+<<<<<<< HEAD
 
+=======
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
         return self.get_student(student_id)
 
     def get_student(self, student_id):
         student_id = StudentValidator.validate_student_id(student_id)
+<<<<<<< HEAD
 
         row = self.db.fetch_one(
             "SELECT * FROM students WHERE student_id = ?",
@@ -61,6 +70,16 @@ class StudentService:
 
         return student
 
+=======
+        row = self.db.fetch_one(
+            "SELECT * FROM students WHERE student_id = ?", (student_id,)
+        )
+        student = self._row_to_student(row)
+        if student is None:
+            raise StudentNotFoundError("Student was not found.")
+        return student
+
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
     def list_students(self):
         rows = self.db.fetch_all(
             "SELECT * FROM students ORDER BY name COLLATE NOCASE"
@@ -69,6 +88,7 @@ class StudentService:
 
     def update_student(self, student_id, data):
         current = self.get_student(student_id)
+<<<<<<< HEAD
 
         name = StudentValidator.validate_name(
             data.get("full_name") or data.get("name") or current.name
@@ -81,6 +101,15 @@ class StudentService:
             data.get("program", current.program)
         )
 
+=======
+        name = StudentValidator.validate_name(
+            data.get("name", data.get("full_name", current.name))
+        )
+        email = StudentValidator.validate_email(data.get("email", current.email))
+        program = StudentValidator.validate_program(
+            data.get("program", current.program)
+        )
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
         try:
             self.db.execute(
                 """UPDATE students SET name=?, email=?, program=?
@@ -89,17 +118,25 @@ class StudentService:
             )
         except Exception as error:
             if "unique" in str(error).lower():
+<<<<<<< HEAD
                 raise DuplicateStudentError(
                     "That email is already in use."
                 ) from error
             raise
 
+=======
+                raise DuplicateStudentError("That email is already in use.") from error
+            raise
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
         return self.get_student(student_id)
 
     def update_cgpa(self, student_id, cgpa):
         self.get_student(student_id)
         value = StudentValidator.validate_cgpa(cgpa)
+<<<<<<< HEAD
 
+=======
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
         self.db.execute(
             "UPDATE students SET cgpa=? WHERE student_id=?",
             (value, student_id),
@@ -115,6 +152,7 @@ class StudentService:
 
     def authenticate_student(self, student_id, password):
         student = self.get_student(student_id)
+<<<<<<< HEAD
 
         if not student.password_hash:
             return None
@@ -125,3 +163,10 @@ class StudentService:
             return None
 
         return student
+=======
+        if not student.password_hash:
+            return None
+        if not check_password_hash(student.password_hash, str(password or "")):
+            return None
+        return student
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1

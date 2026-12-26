@@ -21,11 +21,15 @@ def create_api(service, role_keys):
     sessions = {}
 
     def error_response(message, status_code):
+<<<<<<< HEAD
         return jsonify({
             "success": False,
             "error": message,
             "message": message,
         }), status_code
+=======
+        return jsonify({"success": False, "error": message, "message": message}), status_code
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
 
     def get_session():
         auth_header = request.headers.get("Authorization", "")
@@ -40,6 +44,7 @@ def create_api(service, role_keys):
             def wrapper(*args, **kwargs):
                 session = get_session()
                 if not session:
+<<<<<<< HEAD
                     raise AuthenticationError(
                         "Authentication required. Please log in."
                     )
@@ -47,6 +52,11 @@ def create_api(service, role_keys):
                     raise AuthorizationError(
                         "You do not have permission for this action."
                     )
+=======
+                    raise AuthenticationError("Authentication required. Please log in.")
+                if allowed_roles and session.get("role") not in allowed_roles:
+                    raise AuthorizationError("You do not have permission for this action.")
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
                 return fn(session, *args, **kwargs)
             return wrapper
         return decorator
@@ -66,6 +76,21 @@ def create_api(service, role_keys):
     @api.errorhandler(StudentNotFoundError)
     def handle_not_found(error):
         return error_response(str(error), 404)
+<<<<<<< HEAD
+=======
+
+    @api.errorhandler(DuplicateStudentError)
+    def handle_duplicate(error):
+        return error_response(str(error), 409)
+
+    @api.errorhandler(FileStorageError)
+    def handle_file_error(error):
+        return error_response(str(error), 500)
+
+    @api.errorhandler(RegistrationError)
+    def handle_registration_error(error):
+        return error_response(str(error), 400)
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
 
     @api.errorhandler(DuplicateStudentError)
     def handle_duplicate(error):
@@ -96,17 +121,25 @@ def create_api(service, role_keys):
             )
             password = payload.get("password", "")
             student = service.authenticate_student(student_id, password)
+<<<<<<< HEAD
 
+=======
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
             if student is None:
                 return error_response("Invalid student ID or password.", 401)
 
             token = secrets.token_urlsafe(32)
+<<<<<<< HEAD
             sessions[token] = {
                 "role": "student",
                 "student_id": student.student_id,
             }
             student_data = student.to_dict()
 
+=======
+            sessions[token] = {"role": "student", "student_id": student.student_id}
+            student_data = student.to_dict()
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
             return jsonify({
                 "success": True,
                 "token": token,
@@ -122,10 +155,26 @@ def create_api(service, role_keys):
                     f"{role.capitalize()} key is not configured on the server.",
                     503,
                 )
+<<<<<<< HEAD
 
             submitted_key = str(payload.get("key", ""))
             if not hmac.compare_digest(submitted_key, expected_key):
                 return error_response(f"Invalid {role} key.", 401)
+=======
+            submitted_key = str(payload.get("key", ""))
+            if not hmac.compare_digest(submitted_key, expected_key):
+                return error_response(f"Invalid {role} key.", 401)
+
+            token = secrets.token_urlsafe(32)
+            sessions[token] = {"role": role}
+            return jsonify({
+                "success": True,
+                "token": token,
+                "role": role,
+            })
+
+        return error_response("Unsupported role.", 400)
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
 
             token = secrets.token_urlsafe(32)
             sessions[token] = {"role": role}
@@ -161,6 +210,7 @@ def create_api(service, role_keys):
                 "Student registration key is not configured on the server.",
                 503,
             )
+<<<<<<< HEAD
 
         submitted_key = str(payload.get("registration_key", ""))
         if not hmac.compare_digest(submitted_key, expected_key):
@@ -170,25 +220,42 @@ def create_api(service, role_keys):
         student = service.create_student(payload, password)
         student_data = student.to_dict()
 
+=======
+
+        submitted_key = str(payload.get("registration_key", ""))
+        if not hmac.compare_digest(submitted_key, expected_key):
+            return error_response("Invalid student registration key.", 403)
+
+        password = payload.get("password", "")
+        student = service.create_student(payload, password)
+        student_data = student.to_dict()
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
         return jsonify({
             "success": True,
             "student": student_data,
             "data": student_data,
         }), 201
 
+<<<<<<< HEAD
     # STUDENT: VIEW OWN INFORMATION
+=======
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
     @api.get("/student/me")
     @require_roles("student")
     def get_my_student(session):
         student = service.get_student(session["student_id"])
         student_data = student.to_dict()
+<<<<<<< HEAD
 
+=======
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
         return jsonify({
             "success": True,
             "student": student_data,
             "data": student_data,
         })
 
+<<<<<<< HEAD
     # REGISTRAR: LIST ALL STUDENTS
     @api.get("/registrar/students")
     @require_roles("registrar")
@@ -249,6 +316,48 @@ def create_api(service, role_keys):
 
     # REGISTRAR: DELETE STUDENT
     @api.delete("/registrar/students/<path:student_id>")
+=======
+    @api.get("/registrar/students")
+    @require_roles("registrar", "teacher")
+    def list_registrar_students(session):
+        students = [student.to_dict() for student in service.list_students()]
+        return jsonify({
+            "success": True,
+            "students": students,
+            "data": students,
+        })
+
+    @api.post("/registrar/students")
+    @require_roles("registrar")
+    def create_registrar_student(session):
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return error_response("Request body must be valid JSON.", 400)
+        password = payload.get("password", "")
+        student = service.create_student(payload, password)
+        student_data = student.to_dict()
+        return jsonify({
+            "success": True,
+            "student": student_data,
+            "data": student_data,
+        }), 201
+
+    @api.put("/registrar/students/<student_id>")
+    @require_roles("registrar")
+    def update_registrar_student(session, student_id):
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return error_response("Request body must be valid JSON.", 400)
+        student = service.update_student(student_id, payload)
+        student_data = student.to_dict()
+        return jsonify({
+            "success": True,
+            "student": student_data,
+            "data": student_data,
+        })
+
+    @api.delete("/registrar/students/<student_id>")
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
     @require_roles("registrar")
     def delete_registrar_student(session, student_id):
         service.delete_student(student_id)
@@ -257,6 +366,7 @@ def create_api(service, role_keys):
             "message": "Student deleted.",
         })
 
+<<<<<<< HEAD
     # TEACHER: FIND STUDENT BY ID
     @api.get("/teacher/students/<path:student_id>")
     @require_roles("teacher")
@@ -271,6 +381,70 @@ def create_api(service, role_keys):
             "program": details.get("program", ""),
             "cgpa": details.get("cgpa"),
         }
+=======
+    @api.patch("/teacher/students/<student_id>/cgpa")
+    @require_roles("teacher")
+    def update_teacher_cgpa(session, student_id):
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return error_response("Request body must be valid JSON.", 400)
+        student = service.update_cgpa(student_id, payload.get("cgpa"))
+        student_data = student.to_dict()
+        return jsonify({
+            "success": True,
+            "student": student_data,
+            "data": student_data,
+        })
+
+    @api.post("/teacher/export")
+    @require_roles("teacher")
+    def export_teacher_students(session):
+        path = export_students(service.list_students())
+        return jsonify({"success": True, "file": path})
+
+    # Backward-compatible direct routes
+    @api.get("/students")
+    def list_students():
+        students = [student.to_dict() for student in service.list_students()]
+        return jsonify({"success": True, "students": students, "data": students})
+
+    @api.post("/students")
+    def create_student():
+        payload = request.get_json(silent=True) or {}
+        student = service.create_student(payload, payload.get("password", ""))
+        student_data = student.to_dict()
+        return jsonify({"success": True, "student": student_data, "data": student_data}), 201
+
+    @api.get("/students/<student_id>")
+    def get_student(student_id):
+        student = service.get_student(student_id)
+        student_data = student.to_dict()
+        return jsonify({"success": True, "student": student_data, "data": student_data})
+
+    @api.put("/students/<student_id>")
+    def update_student(student_id):
+        payload = request.get_json(silent=True) or {}
+        student = service.update_student(student_id, payload)
+        student_data = student.to_dict()
+        return jsonify({"success": True, "student": student_data, "data": student_data})
+
+    @api.patch("/students/<student_id>/cgpa")
+    def update_cgpa(student_id):
+        payload = request.get_json(silent=True) or {}
+        student = service.update_cgpa(student_id, payload.get("cgpa"))
+        student_data = student.to_dict()
+        return jsonify({"success": True, "student": student_data, "data": student_data})
+
+    @api.delete("/students/<student_id>")
+    def delete_student(student_id):
+        service.delete_student(student_id)
+        return jsonify({"success": True, "message": "Student deleted."})
+
+    @api.post("/students/export")
+    def export():
+        path = export_students(service.list_students())
+        return jsonify({"success": True, "file": path})
+>>>>>>> 9c522c827c2e7bb4f6305f6e7357406792627bc1
 
         return jsonify({
             "success": True,
